@@ -9,7 +9,8 @@
 // These tests describe the INTENDED behaviour; failures here document the bug.
 import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import UsersPage from "./UsersPage";
+import UsersPage, { SUBJECTS } from "./UsersPage";
+import { driveLink } from "../utils/f_config";
 import {
   onSnapshot,
   addDoc,
@@ -79,6 +80,19 @@ beforeEach(() => {
   // ones the component reads at render time.
   getAuth.mockReturnValue({});
   wireSnapshot();
+});
+
+test("offers every mapped AP course in the high school subject picker", () => {
+  const availableAPCourses = Object.values(SUBJECTS["High School"])
+    .flat()
+    .filter((subject) => subject.startsWith("AP "))
+    .sort();
+  const mappedAPCourses = Object.keys(driveLink)
+    .filter((subject) => subject.startsWith("AP "))
+    .sort();
+
+  expect(availableAPCourses).toEqual(mappedAPCourses);
+  expect(availableAPCourses).toHaveLength(23);
 });
 
 test("renders the admin page heading and controls", () => {

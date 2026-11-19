@@ -4,7 +4,7 @@ import { db } from "../utils/firebase_store";
 import { collection, onSnapshot, deleteDoc, doc, addDoc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { createUserWithEmailAndPassword, getAuth } from "firebase/auth";
 
-const SUBJECTS = {
+export const SUBJECTS = {
   "Elementary School": [
     "1st Grade", "2nd Grade", "3rd Grade", "4th Grade", "5th Grade",
     "Kindergarten", "Pre-Kindergarten"
@@ -25,8 +25,9 @@ const SUBJECTS = {
   "High School": {
     "Math": ["Algebra: Concepts and Connections", "AP Calculus AB", "AP Calculus BC", "AP Precalculus", "AP Statistics", "Geometry: Concepts and Connections", "Multivariable Calculus", "Precalculus", "Statistics"].sort(),
     "Science": ["AP Biology", "AP Chemistry", "AP Environmental Science", "AP Physics C", "AP Physics I", "Biology", "Chemistry", "Forensics", "Human Anatomy & Physiology", "Physics I"].sort(),
-    "English": ["Advanced Composition", "American Literature", "AP Language and Composition", "AP Literature and Composition", "British Literature and Composition", "World Literature"].sort(),
-    "Social Studies": ["AP Human Geography", "AP Macroeconomics", "AP Psychology", "AP U.S. Government and Politics", "AP U.S. History", "AP World History", "U.S. History", "World History"].sort(),
+    "English": ["Advanced Composition", "American Literature", "AP Language and Composition", "AP Literature and Composition", "AP Research", "AP Seminar", "British Literature and Composition", "World Literature"].sort(),
+    "Social Studies": ["AP Human Geography", "AP Macroeconomics (0.5 credit)", "AP Psychology", "AP U.S. Government and Politics (0.5 credit)", "AP U.S. History", "AP World History", "U.S. History", "World History"].sort(),
+    "Computer Science": ["AP Computer Science A", "AP Computer Science Principles"].sort(),
     "Electives": ["AP Art and Design", "AP Music Theory", "Band", "Drama", "Orchestra", "Scientific Illustration", "Spanish I", "Spanish II", "Spanish III", "Spanish IV", "Turkish I", "Turkish II", "Turkish III", "Turkish IV"].sort()
   }
 };
