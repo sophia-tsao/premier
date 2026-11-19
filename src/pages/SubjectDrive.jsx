@@ -16,12 +16,13 @@ const SubjectDrive = () => {
     useEffect(() => {
         const storedSubjects = JSON.parse(localStorage.getItem('subject'));
         if (Array.isArray(storedSubjects) && storedSubjects.length > 0) {
-            setLocalSubject(storedSubjects);
-
             if (storedSubjects.includes("Full Drive")) {
+                const allSubjects = Object.keys(driveLink).sort();
                 setIsFullDriveUser(true);
-                setSubject("Full Drive");
+                setLocalSubject(allSubjects);
+                setSubject(allSubjects[0] || '');
             } else {
+                setLocalSubject(storedSubjects);
                 setSubject(storedSubjects[0]);
             }
         } else {
@@ -81,50 +82,43 @@ const SubjectDrive = () => {
                 </div>
             )}
 
-            {/* Dropdown + Title (only for non-Full Drive users) */}
-            {!isFullDriveUser && (
-                <>
-                    <h1 style={{
-                        marginBottom: '20px',
-                        fontSize: '24px',
-                        fontWeight: 'bold'
-                    }}>
-                        Select Your Subject
-                    </h1>
+            <h1 style={{
+                marginBottom: '20px',
+                fontSize: '24px',
+                fontWeight: 'bold'
+            }}>
+                {isFullDriveUser ? 'Select Curriculum' : 'Select Your Subject'}
+            </h1>
 
-                    <select
-                        onChange={(e) => setSubject(e.target.value)}
-                        value={subject}
-                        style={{
-                            padding: '12px 24px',
-                            fontSize: '16px',
-                            backgroundColor: '#f2f2f2',
-                            color: '#222',
-                            border: 'none',
-                            borderRadius: '8px',
-                            fontWeight: 'bold',
-                            cursor: 'pointer',
-                            boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
-                            transition: 'all 0.3s ease',
-                            margin: '10px 0'
-                        }}
-                    >
-                        {localSubject.map((s) => (
-                            <option key={s} value={s}>
-                                {s}
-                            </option>
-                        ))}
-                    </select>
-                </>
-            )}
+            <select
+                onChange={(e) => setSubject(e.target.value)}
+                value={subject}
+                style={{
+                    padding: '12px 24px',
+                    fontSize: '16px',
+                    backgroundColor: '#f2f2f2',
+                    color: '#222',
+                    border: 'none',
+                    borderRadius: '8px',
+                    fontWeight: 'bold',
+                    cursor: 'pointer',
+                    boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
+                    transition: 'all 0.3s ease',
+                    margin: '10px 0'
+                }}
+            >
+                {localSubject.map((s) => (
+                    <option key={s} value={s}>
+                        {s}
+                    </option>
+                ))}
+            </select>
 
             {/* Button */}
             <button
                 type="button"
                 className="tooltip-trigger"
-                data-tooltip={isFullDriveUser
-                    ? 'Open the full curriculum Drive in a new tab'
-                    : `Open the ${subject || 'selected subject'} curriculum Drive in a new tab`}
+                data-tooltip={`Open the ${subject || 'selected subject'} curriculum Drive in a new tab`}
                 onClick={() => {
                     if (subject === '') {
                         alert('Please select a subject');
@@ -149,7 +143,7 @@ const SubjectDrive = () => {
                     margin: '20px 0'
                 }}
             >
-                Access {isFullDriveUser ? 'Curriculum' : `${subject} Curriculum`}
+                Access {subject ? `${subject} Curriculum` : 'Curriculum'}
             </button>
 
             <button

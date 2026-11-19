@@ -95,16 +95,27 @@ describe("admin (Full Drive)", () => {
     window.localStorage.setItem("subject", JSON.stringify(["Full Drive"]));
   });
 
-  test("shows the Full Drive access button, not a subject dropdown", () => {
+  test("shows a picker containing every mapped curriculum", () => {
     render(<SubjectDrive />);
-    expect(screen.queryByText("Select Your Subject")).not.toBeInTheDocument();
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /Access Curriculum/ })
-    ).toBeInTheDocument();
+    expect(screen.getByText("Select Curriculum")).toBeInTheDocument();
+
+    const options = within(screen.getByRole("combobox")).getAllByRole("option");
+    expect(options).toHaveLength(Object.keys(driveLink).length);
+    expect(options.map((option) => option.value)).toContain("AP Calculus BC");
     expect(
       screen.getByRole("button", { name: /Open Common Planner/ })
     ).toBeInTheDocument();
+  });
+
+  test("opens the selected curriculum Drive", async () => {
+    render(<SubjectDrive />);
+
+    await userEvent.selectOptions(screen.getByRole("combobox"), "AP Calculus BC");
+    await userEvent.click(
+      screen.getByRole("button", { name: /Access AP Calculus BC Curriculum/ })
+    );
+
+    expect(window.open).toHaveBeenCalledWith(driveLink["AP Calculus BC"], "_blank");
   });
 
   test("renders the admin gear icon", () => {
