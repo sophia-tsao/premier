@@ -1,0 +1,29 @@
+{
+  "name": "premier-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend API for Premier Portal: Google sign-in, users, and subject Drive links",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch --env-file=.env src/index.js",
+    "db:setup": "node scripts/setup-db.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "google-auth-library": "^11.4.1",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "pg-mem": "^3.0.14",
+    "supertest": "^7.3.2"
+  }
+}

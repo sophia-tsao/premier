@@ -1,17 +1,10 @@
-// Integration tests for SubjectDrive.
-//
-// SubjectDrive derives its entire UI from the "subject" array in localStorage:
-//   - a teacher (specific subjects) sees a subject dropdown + "Access ... Curriculum"
-//   - an admin ("Full Drive") sees the gear menu that links to /users
-//
-// The admin gear -> "Admin" -> /users path is the "view all accounts" entry
-// point the task flags as currently broken. The admin tests below assert the
-// INTENDED behaviour, so if the button is broken they will fail and pinpoint
-// exactly where.
+// Integration tests for SubjectDrive. The page reads the signed-in user's data
+// (from GET /api/me) through MeContext; we provide it directly here.
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SubjectDrive from "./SubjectDrive";
-import { driveLink } from "../utils/f_config";
+import { MeContext } from "../routes/RequireAuth";
+import { signOut } from "../api/client";
 
 const mockNavigate = jest.fn();
 
@@ -19,104 +12,94 @@ jest.mock("react-router-dom", () => ({
   useNavigate: () => mockNavigate,
 }));
 
+jest.mock("../api/client", () => ({
+  signOut: jest.fn(),
+}));
+
+const TEACHER = {
+  user: { id: 2, role: "teacher", email: "t@gmail.com" },
+  subjects: [
+    { name: "Math 6AB", driveUrl: "https://drive.example/math" },
+    { name: "Spanish 6", driveUrl: "https://drive.example/spanish" },
+  ],
+  masterDriveUrl: null,
+};
+
+const ADMIN = {
+  user: { id: 1, role: "admin", email: "a@gmail.com" },
+  subjects: [],
+  masterDriveUrl: "https://drive.example/master",
+};
+
+const renderAs = (me) =>
+  render(
+    <MeContext.Provider value={me}>
+      <SubjectDrive />
+    </MeContext.Provider>
+  );
+
 beforeEach(() => {
   jest.clearAllMocks();
-  window.localStorage.clear();
   window.alert = jest.fn();
   window.open = jest.fn();
 });
 
-describe("teacher (specific subjects)", () => {
-  beforeEach(() => {
-    window.localStorage.setItem("role", "teacher");
-    window.localStorage.setItem(
-      "subject",
-      JSON.stringify(["Math 6AB", "Spanish 6"])
-    );
-  });
-
-  test("shows the subject picker with the stored subjects", () => {
-    render(<SubjectDrive />);
+describe("teacher", () => {
+  test("shows the subject picker with the subjects from the backend", () => {
+    renderAs(TEACHER);
     expect(screen.getByText("Select Your Subject")).toBeInTheDocument();
-
-    const select = screen.getByRole("combobox");
-    const options = within(select).getAllByRole("option");
+    const options = within(screen.getByRole("combobox")).getAllByRole("option");
     expect(options.map((o) => o.textContent)).toEqual(["Math 6AB", "Spanish 6"]);
   });
 
   test("opens the Drive link for the selected subject", async () => {
-    render(<SubjectDrive />);
-
-    // Default selection is the first subject.
-    await userEvent.click(
-      screen.getByRole("button", { name: /Access Math 6AB Curriculum/ })
-    );
-    expect(window.open).toHaveBeenCalledWith(driveLink["Math 6AB"], "_blank");
+    renderAs(TEACHER);
+    await userEvent.click(screen.getByRole("button", { name: /Access Math 6AB Curriculum/ }));
+    expect(window.open).toHaveBeenCalledWith("https://drive.example/math", "_blank", "noopener");
   });
 
   test("switching the dropdown opens the matching Drive link", async () => {
-    render(<SubjectDrive />);
-
+    renderAs(TEACHER);
     await userEvent.selectOptions(screen.getByRole("combobox"), "Spanish 6");
-    await userEvent.click(
-      screen.getByRole("button", { name: /Access Spanish 6 Curriculum/ })
-    );
-    expect(window.open).toHaveBeenCalledWith(driveLink["Spanish 6"], "_blank");
+    await userEvent.click(screen.getByRole("button", { name: /Access Spanish 6 Curriculum/ }));
+    expect(window.open).toHaveBeenCalledWith("https://drive.example/spanish", "_blank", "noopener");
   });
 
   test("does not render the admin gear menu for teachers", () => {
-    const { container } = render(<SubjectDrive />);
+    const { container } = renderAs(TEACHER);
     expect(container.querySelector("svg")).toBeNull();
     expect(screen.queryByText("Admin")).not.toBeInTheDocument();
   });
+
+  test("a teacher with no subjects sees an empty picker", async () => {
+    renderAs({ ...TEACHER, subjects: [] });
+    expect(within(screen.getByRole("combobox")).queryAllByRole("option")).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: /Access/ }));
+    expect(window.alert).toHaveBeenCalledWith("Please select a subject");
+    expect(window.open).not.toHaveBeenCalled();
+  });
 });
 
-describe("admin (Full Drive)", () => {
-  beforeEach(() => {
-    window.localStorage.setItem("role", "admin");
-    window.localStorage.setItem("subject", JSON.stringify([]));
-  });
-
-  test("shows the Full Drive access button, not a subject dropdown", () => {
-    render(<SubjectDrive />);
-    expect(screen.queryByText("Select Your Subject")).not.toBeInTheDocument();
+describe("admin", () => {
+  test("shows the master folder button, not a subject dropdown", async () => {
+    renderAs(ADMIN);
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /Access Curriculum/ })
-    ).toBeInTheDocument();
-  });
-
-  test("renders the admin gear icon", () => {
-    const { container } = render(<SubjectDrive />);
-    // FontAwesome renders the gear as an <svg>. Its presence is what makes the
-    // "view all accounts" entry point reachable.
-    expect(container.querySelector("svg")).not.toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Access Curriculum/ }));
+    expect(window.open).toHaveBeenCalledWith("https://drive.example/master", "_blank", "noopener");
   });
 
   test("clicking the gear reveals the Admin link that opens /users", async () => {
-    const { container } = render(<SubjectDrive />);
-
-    // Admin menu is hidden until the gear is clicked.
+    const { container } = renderAs(ADMIN);
     expect(screen.queryByText("Admin")).not.toBeInTheDocument();
-
-    const gear = container.querySelector("svg");
-    await userEvent.click(gear);
-
-    const adminLink = screen.getByText("Admin");
-    expect(adminLink).toBeInTheDocument();
-
-    await userEvent.click(adminLink);
+    await userEvent.click(container.querySelector("svg"));
+    await userEvent.click(screen.getByText("Admin"));
     expect(mockNavigate).toHaveBeenCalledWith("/users");
   });
 });
 
-describe("no stored subjects", () => {
-  test("renders without crashing and shows an empty picker", () => {
-    render(<SubjectDrive />);
-    // Not a Full Drive user, so the picker is shown but has no options.
-    expect(screen.getByText("Select Your Subject")).toBeInTheDocument();
-    expect(within(screen.getByRole("combobox")).queryAllByRole("option")).toHaveLength(
-      0
-    );
-  });
+test("sign out clears the session and returns to login", async () => {
+  renderAs(TEACHER);
+  await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  expect(signOut).toHaveBeenCalled();
+  expect(mockNavigate).toHaveBeenCalledWith("/");
 });

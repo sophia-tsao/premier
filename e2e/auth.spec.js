@@ -1,58 +1,46 @@
-// E2E: unauthenticated auth flows (login page, navigation, sign-up validation).
-// These paths need no Firebase round-trip, so they are fully deterministic.
+// E2E: signed-out flows. No backend is running, so these cover what the app
+// does before (or without) a session.
 const { test, expect } = require("@playwright/test");
 
 test.describe("Login page", () => {
-  test("renders the login form", async ({ page }) => {
+  test("renders the Google sign-in panel and no password form", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByPlaceholder("Enter your email address")).toBeVisible();
-    await expect(page.getByPlaceholder("Enter your password")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Login" })).toBeVisible();
+    await expect(page.getByText("Login", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Sign in with your Google/)).toBeVisible();
+    await expect(page.getByPlaceholder("Enter your password")).toHaveCount(0);
   });
 
-  test("the 'here' link navigates to the sign-up page", async ({ page }) => {
-    await page.goto("/");
-    await page.getByText("here").click();
-    await expect(page).toHaveURL(/\/sign-up$/);
-    await expect(
-      page.getByRole("button", { name: "Create Account" })
-    ).toBeVisible();
+  test("the old sign-up URL redirects to the login page", async ({ page }) => {
+    await page.goto("/sign-up");
+    await expect(page).toHaveURL(/\/$/);
   });
 });
 
-test.describe("Sign-up page validation", () => {
-  test("rejects a non-gmail email with an alert", async ({ page }) => {
-    await page.goto("/sign-up");
-
-    const dialogs = [];
-    page.on("dialog", async (dialog) => {
-      dialogs.push(dialog.message());
-      await dialog.accept();
+test.describe("Route guards without a session", () => {
+  for (const path of ["/subject-drive", "/users"]) {
+    test(`${path} redirects to the login page`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/$/);
+      await expect(page.getByText(/Sign in with your Google/)).toBeVisible();
     });
+  }
 
-    await page.getByPlaceholder("Enter your name").fill("Ada Byte");
-    await page.getByPlaceholder("Enter your email address").fill("ada@example.com");
-    await page.getByPlaceholder("Enter your password").fill("secret");
-    await page.getByRole("button", { name: "Create Account" }).click();
-
-    await expect.poll(() => dialogs).toContain("Only Email Format is allowed.");
-    // Should not have navigated away.
-    await expect(page).toHaveURL(/\/sign-up$/);
+  test("a faked admin role in localStorage does not open /users", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("role", JSON.stringify("admin"));
+      window.localStorage.setItem("subject", JSON.stringify(["Full Drive"]));
+    });
+    await page.goto("/users");
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("heading", { name: "Admin Page" })).toHaveCount(0);
   });
 
-  test("rejects an empty password with an alert", async ({ page }) => {
-    await page.goto("/sign-up");
-
-    const dialogs = [];
-    page.on("dialog", async (dialog) => {
-      dialogs.push(dialog.message());
-      await dialog.accept();
-    });
-
-    await page.getByPlaceholder("Enter your name").fill("Ada Byte");
-    await page.getByPlaceholder("Enter your email address").fill("ada@gmail.com");
-    await page.getByRole("button", { name: "Create Account" }).click();
-
-    await expect.poll(() => dialogs).toContain("Type your password");
+  test("an expired session is sent back to login", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("authToken", "expired"));
+    await page.route("**/api/me", (route) =>
+      route.fulfill({ status: 401, json: { error: "Session expired." } })
+    );
+    await page.goto("/subject-drive");
+    await expect(page).toHaveURL(/\/$/);
   });
 });

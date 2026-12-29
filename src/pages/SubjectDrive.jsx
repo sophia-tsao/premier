@@ -1,38 +1,23 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCog } from '@fortawesome/free-solid-svg-icons';
-import { driveLink } from "../utils/f_config";
 import { useNavigate } from "react-router-dom";
+import { useMe } from "../routes/RequireAuth";
+import { signOut } from "../api/client";
 
+// The backend sends only the Drive links this user may open (see GET /api/me):
+// teachers get their own subjects, admins get the master folder.
 const SubjectDrive = () => {
     const navigate = useNavigate();
-    const [localSubject, setLocalSubject] = useState([]);
-    const [subject, setSubject] = useState('');
-    const [isFullDriveUser, setIsFullDriveUser] = useState(false);
+    const { user, subjects, masterDriveUrl } = useMe();
+    const isFullDriveUser = user.role === 'admin';
+    const [subject, setSubject] = useState(subjects[0]?.name || '');
     const [showAdminMenu, setShowAdminMenu] = useState(false);
 
-    useEffect(() => {
-        
-
-        const storedSubjects = JSON.parse(localStorage.getItem('subject'));
-        const userRole = (localStorage.getItem('role') || '').replace(/"/g, '').toLowerCase();
-        if (userRole === 'admin') {
-            setIsFullDriveUser(true);
-            setLocalSubject([]); 
-            setSubject("");
-        } 
-        else if (Array.isArray(storedSubjects) && storedSubjects.length > 0) {
-            setIsFullDriveUser(false);
-            setLocalSubject(storedSubjects);
-            setSubject(storedSubjects[0]);
-        } 
-    
-        else {
-            setIsFullDriveUser(false);
-            setLocalSubject([]);
-            setSubject("");
-        }
-    }, []);
+    const onSignOut = () => {
+        signOut();
+        navigate('/');
+    };
 
     return (
         <div style={{
@@ -44,6 +29,17 @@ const SubjectDrive = () => {
             width: '100%',
             position: 'relative'
         }}>
+            <button
+                onClick={onSignOut}
+                style={{
+                    position: 'absolute', top: '10px', left: '10px',
+                    background: 'none', border: '1px solid #ccc', borderRadius: '6px',
+                    padding: '6px 12px', cursor: 'pointer', fontSize: '14px'
+                }}
+            >
+                Sign out
+            </button>
+
             {/* ⚙️ Gear icon (Only for Full Drive users) */}
             {isFullDriveUser && (
                 <div style={{ position: 'absolute', top: '10px', right: '10px' }}>
@@ -102,9 +98,9 @@ const SubjectDrive = () => {
                             margin: '10px 0'
                         }}
                     >
-                        {localSubject.map((s) => (
-                            <option key={s} value={s}>
-                                {s}
+                        {subjects.map((s) => (
+                            <option key={s.name} value={s.name}>
+                                {s.name}
                             </option>
                         ))}
                     </select>
@@ -115,8 +111,11 @@ const SubjectDrive = () => {
             <button
                 onClick={() => {
                     if (isFullDriveUser) {
-                        const masterLink = "https://drive.google.com/drive/folders/1xGe9DWyt2BTkI9dZ4ca3rwIus889SteC?scrlybrkr=0445c20e";
-                        window.open(masterLink, '_blank');
+                        if (!masterDriveUrl) {
+                            alert('The master Drive link has not been set up yet.');
+                            return;
+                        }
+                        window.open(masterDriveUrl, '_blank', 'noopener');
                         return;
                     }
 
@@ -124,11 +123,12 @@ const SubjectDrive = () => {
                         alert('Please select a subject');
                         return;
                     }
-                    if (!driveLink[subject]) {
+                    const link = subjects.find((s) => s.name === subject);
+                    if (!link) {
                         alert('Drive link not found for selected subject');
                         return;
                     }
-                    window.open(driveLink[subject], '_blank');
+                    window.open(link.driveUrl, '_blank', 'noopener');
                 }}
                 style={{
                     padding: '18px 36px',

@@ -1,8 +1,7 @@
-import React, { useRef, useEffect, useState } from "react";
+import React, { useRef, useEffect, useState, useCallback } from "react";
 import Papa from "papaparse";
-import { db } from "../utils/firebase_store";
-import { collection, onSnapshot, deleteDoc, doc, addDoc, updateDoc, serverTimestamp } from "firebase/firestore";
-import { createUserWithEmailAndPassword, getAuth } from "firebase/auth";
+import { useNavigate } from "react-router-dom";
+import { usersApi } from "../api/client";
 
 const SUBJECTS = {
   "Elementary School": [
@@ -35,12 +34,11 @@ const AdminPage = () => {
   const [users, setUsers] = useState([]);
   const [filteredUsers, setFilteredUsers] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [newUser, setNewUser] = useState({ firstName: "", lastName: "", email: "", password: "FSA123", subject: [], role: "", gradeLevel: "", courseCategory: "" });
+  const [newUser, setNewUser] = useState({ firstName: "", lastName: "", email: "", subject: [], role: "", gradeLevel: "", courseCategory: "" });
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
-  const [updatedUser, setUpdatedUser] = useState({ firstName: "", lastName: "", email: "", password: "", subject: [], role: "", gradeLevel: "", courseCategory: "" });
+  const [updatedUser, setUpdatedUser] = useState({ firstName: "", lastName: "", email: "", subject: [], role: "", gradeLevel: "", courseCategory: "" });
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const firebaseAuth = getAuth();
   const fileInputRef = useRef();
 
   const formatSubjects = (subject) => {
@@ -55,14 +53,37 @@ const AdminPage = () => {
     return "None";
   };
 
-  useEffect(() => {
-    const unsubscribe = onSnapshot(collection(db, "users"), (snapshot) => {
-      const allUsers = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+  const navigate = useNavigate();
+  const [loadError, setLoadError] = useState("");
+
+  // The backend only returns this list to admins.
+  // API users have "subjects"; the form state below uses "subject".
+  const loadUsers = useCallback(async () => {
+    try {
+      const list = await usersApi.list();
+      const allUsers = list.map((u) => ({ ...u, subject: u.subjects }));
       setUsers(allUsers);
       setFilteredUsers(allUsers);
-    });
-    return () => unsubscribe();
+      setLoadError("");
+    } catch (error) {
+      setLoadError(`Could not load users: ${error.message}`);
+    }
   }, []);
+
+  useEffect(() => {
+    loadUsers();
+  }, [loadUsers]);
+
+  // Shape the form state into what the API expects.
+  const toApiUser = (u) => ({
+    firstName: u.firstName,
+    lastName: u.lastName,
+    email: u.email,
+    role: u.role || "teacher",
+    subjects: u.role === "admin" ? [] : u.subject || [],
+    gradeLevel: u.gradeLevel || "",
+    courseCategory: u.courseCategory || "",
+  });
 
   useEffect(() => {
     const lowerCaseQuery = searchQuery.toLowerCase();
@@ -104,32 +125,21 @@ const AdminPage = () => {
           }
         }
 
-        for (let i = 0; i < rows.length; i++) {
-          const [firstName, lastName, email, role] = rows[i].map(v => v.trim());
-          const password = "FSA123";
-          try {
-            const userCredential = await createUserWithEmailAndPassword(firebaseAuth, email, password);
-            const uid = userCredential.user.uid;
-
-            await addDoc(collection(db, "users"), {
-              uid,
-              firstName,
-              lastName,
-              email,
-              password,
-              subject: role === "Admin" ? [] : [],
-              role: role.toLowerCase(),
-              authProvider: "admin",
-              createdAt: serverTimestamp(),
-              gradeLevel: "",
-              courseCategory: "",
-            });
-          } catch (error) {
-            console.error(`❌ Error processing ${email}:`, error.message);
-            alert(`Error adding ${email}: ${error.message}`);
-          }
+        try {
+          const { created, skipped } = await usersApi.bulkCreate(
+            rows.map((row) => {
+              const [firstName, lastName, email, role] = row.map(v => v.trim());
+              return { firstName, lastName, email, role: role.toLowerCase(), subjects: [] };
+            })
+          );
+          await loadUsers();
+          alert(
+            `✅ Added ${created.length} user(s). They can sign in with Google.` +
+            (skipped.length ? `\nSkipped (already exist): ${skipped.join(", ")}` : "")
+          );
+        } catch (error) {
+          alert(`Upload failed: ${error.message}`);
         }
-        alert("✅ All users uploaded successfully.");
       },
       error: (err) => {
         alert("Error parsing CSV file: " + err.message);
@@ -139,32 +149,20 @@ const AdminPage = () => {
 
   const handleOpenAddModal = () => {
     setIsAddModalOpen(true);
-    setNewUser({ firstName: "", lastName: "", email: "", password: "FSA123", subject: [], role: "", gradeLevel: "", courseCategory: "" });
+    setNewUser({ firstName: "", lastName: "", email: "", subject: [], role: "", gradeLevel: "", courseCategory: "" });
   };
 
   const handleCloseAddModal = () => {
     setIsAddModalOpen(false);
-    setNewUser({ firstName: "", lastName: "", email: "", password: "FSA123", subject: [], role: "", gradeLevel: "", courseCategory: "" });
+    setNewUser({ firstName: "", lastName: "", email: "", subject: [], role: "", gradeLevel: "", courseCategory: "" });
   };
 
   const handleAddUser = async () => {
     try {
-      const userCredential = await createUserWithEmailAndPassword(firebaseAuth, newUser.email, newUser.password);
-      const uid = userCredential.user.uid;
-      await addDoc(collection(db, "users"), {
-        uid,
-        firstName: newUser.firstName,
-        lastName: newUser.lastName,
-        email: newUser.email,
-        password: newUser.password,
-        subject: newUser.role === 'admin' ? [] : newUser.subject,
-        role: newUser.role || 'teacher',
-        authProvider: "admin",
-        createdAt: serverTimestamp(),
-        gradeLevel: newUser.gradeLevel,
-        courseCategory: newUser.courseCategory,
-      });
+      await usersApi.create(toApiUser(newUser));
       handleCloseAddModal();
+      await loadUsers();
+      alert(`User added. ${newUser.email} can now sign in with Google.`);
     } catch (error) {
       console.error("Error adding user:", error);
       alert(`Error adding user: ${error.message}`);
@@ -185,39 +183,22 @@ const AdminPage = () => {
 
   const handleSaveUser = async () => {
     try {
-      await updateDoc(doc(db, "users", editingUser.id), {
-        firstName: updatedUser.firstName,
-        lastName: updatedUser.lastName,
-        email: updatedUser.email,
-        subject: updatedUser.role === 'admin' ? [] : updatedUser.subject,
-        role: updatedUser.role || 'teacher',
-        gradeLevel: updatedUser.gradeLevel,
-        courseCategory: updatedUser.courseCategory,
-      });
+      await usersApi.update(editingUser.id, toApiUser(updatedUser));
       setIsModalOpen(false);
       setEditingUser(null);
+      await loadUsers();
     } catch (error) {
       console.error("Error saving user:", error);
       alert(`Error saving user: ${error.message}`);
     }
   };
 
-  const handleResetPassword = async (userId) => {
-    try {
-      await updateDoc(doc(db, "users", userId), {
-        password: "FSA123",
-      });
-      alert("Password has been reset to default (FSA123)");
-    } catch (error) {
-      alert("Error resetting password: " + error.message);
-    }
-  };
-
   const handleDeleteUser = async (userId) => {
     if (!window.confirm("Are you sure you want to delete this user?")) return;
     try {
-      await deleteDoc(doc(db, "users", userId));
-      alert("User deleted from Firestore.");
+      await usersApi.remove(userId);
+      await loadUsers();
+      alert("User deleted. They can no longer access the site.");
     } catch (error) {
       alert("Error deleting user: " + error.message);
     }
@@ -230,7 +211,7 @@ const AdminPage = () => {
   const handleModalClose = () => {
     setIsModalOpen(false);
     setEditingUser(null);
-    setUpdatedUser({ firstName: "", lastName: "", email: "", password: "", subject: [], role: "", gradeLevel: "", courseCategory: "" });
+    setUpdatedUser({ firstName: "", lastName: "", email: "", subject: [], role: "", gradeLevel: "", courseCategory: "" });
   };
 
   const handleGradeLevelChange = (e, isNew = false) => {
@@ -372,7 +353,9 @@ const AdminPage = () => {
 
   return (
     <div>
+      <button onClick={() => navigate("/subject-drive")} style={{ marginBottom: "10px" }}>← Back</button>
       <h1>Admin Page</h1>
+      {loadError && <p role="alert" style={{ color: "#d93025" }}>{loadError}</p>}
       <div style={{ display: 'flex', gap: '10px', marginBottom: '15px' }}>
         <input
           type="text"
@@ -444,7 +427,6 @@ const AdminPage = () => {
               <td>{formatSubjects(user.subject)}</td>
               <td>
                 <button onClick={() => handleEditUser(user)}>Edit</button>
-                <button onClick={() => handleResetPassword(user.id)}>Reset Password</button>
                 <button onClick={() => handleDeleteUser(user.id)} style={{ color: 'red' }}>Delete</button>
               </td>
             </tr>

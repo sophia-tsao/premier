@@ -1,11 +1,10 @@
-// Integration tests for LoginPage.
-// We render the real component but mock the auth layer (firebase_auth) and the
-// router's useNavigate so we can assert on the interaction between the form,
-// signIn(), and navigation without hitting Firebase.
+// Integration tests for LoginPage. The Google button and the API client are
+// mocked: the fake button exposes a "Fake Google sign-in" control that hands
+// LoginPage a credential, as Google's real button would.
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import LoginPage from "./LoginPage";
-import { signIn } from "../utils/firebase_auth";
+import { signInWithGoogle, signOut } from "../api/client";
 
 const mockNavigate = jest.fn();
 
@@ -13,56 +12,60 @@ jest.mock("react-router-dom", () => ({
   useNavigate: () => mockNavigate,
 }));
 
-jest.mock("../utils/firebase_auth", () => ({
-  signIn: jest.fn(),
+jest.mock("../api/client", () => ({
+  signInWithGoogle: jest.fn(),
+  signOut: jest.fn(),
 }));
+
+jest.mock("../components/GoogleSignInButton", () => ({ onCredential }) => (
+  <button onClick={() => onCredential("fake-google-credential")}>Fake Google sign-in</button>
+));
 
 beforeEach(() => {
   jest.clearAllMocks();
 });
 
-test("renders the login form", () => {
+test("renders the login panel with Google sign-in and no password field", () => {
   render(<LoginPage />);
   expect(screen.getByText("Login", { selector: "div" })).toBeInTheDocument();
-  expect(screen.getByPlaceholderText("Enter your email address")).toBeInTheDocument();
-  expect(screen.getByPlaceholderText("Enter your password")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Login" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Fake Google sign-in" })).toBeInTheDocument();
+  expect(screen.queryByPlaceholderText("Enter your password")).not.toBeInTheDocument();
 });
 
-test("submits typed credentials and navigates on success", async () => {
-  signIn.mockResolvedValue(true);
-
+test("sends the Google credential to the backend and navigates on success", async () => {
+  signInWithGoogle.mockResolvedValue({ role: "teacher", subjects: ["Biology"] });
   render(<LoginPage />);
-  await userEvent.type(
-    screen.getByPlaceholderText("Enter your email address"),
-    "teacher@gmail.com"
-  );
-  await userEvent.type(screen.getByPlaceholderText("Enter your password"), "secret");
-  await userEvent.click(screen.getByRole("button", { name: "Login" }));
 
-  expect(signIn).toHaveBeenCalledWith("teacher@gmail.com", "secret");
-  await waitFor(() =>
-    expect(mockNavigate).toHaveBeenCalledWith("/subject-drive")
-  );
+  await userEvent.click(screen.getByRole("button", { name: "Fake Google sign-in" }));
+
+  expect(signInWithGoogle).toHaveBeenCalledWith("fake-google-credential");
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/subject-drive"));
 });
 
-test("does not navigate when sign in fails", async () => {
-  signIn.mockResolvedValue(false);
-
+test("admins go straight in even without subjects", async () => {
+  signInWithGoogle.mockResolvedValue({ role: "admin", subjects: [] });
   render(<LoginPage />);
-  await userEvent.type(
-    screen.getByPlaceholderText("Enter your email address"),
-    "teacher@gmail.com"
-  );
-  await userEvent.type(screen.getByPlaceholderText("Enter your password"), "wrong");
-  await userEvent.click(screen.getByRole("button", { name: "Login" }));
+  await userEvent.click(screen.getByRole("button", { name: "Fake Google sign-in" }));
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/subject-drive"));
+});
 
-  await waitFor(() => expect(signIn).toHaveBeenCalled());
+test("teachers without subjects are told to ask an admin and signed out", async () => {
+  signInWithGoogle.mockResolvedValue({ role: "teacher", subjects: [] });
+  render(<LoginPage />);
+
+  await userEvent.click(screen.getByRole("button", { name: "Fake Google sign-in" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(/no subjects are assigned/);
+  expect(signOut).toHaveBeenCalled();
   expect(mockNavigate).not.toHaveBeenCalled();
 });
 
-test("the 'here' link navigates to sign up", async () => {
+test("shows the backend's error when sign-in is refused", async () => {
+  signInWithGoogle.mockRejectedValue(new Error("Google sign-in could not be verified."));
   render(<LoginPage />);
-  await userEvent.click(screen.getByText("here"));
-  expect(mockNavigate).toHaveBeenCalledWith("/sign-up");
+
+  await userEvent.click(screen.getByRole("button", { name: "Fake Google sign-in" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Google sign-in could not be verified.");
+  expect(mockNavigate).not.toHaveBeenCalled();
 });

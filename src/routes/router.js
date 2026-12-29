@@ -1,18 +1,29 @@
-import { createBrowserRouter } from "react-router-dom";
-import SignUpPage from "../pages/SignUpPage";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 import LoginPage from "../pages/LoginPage";
 import SubjectDrive from "../pages/SubjectDrive";
-import Test from "../pages/Test";
 import UsersPage from "../pages/UsersPage";
+import RequireAuth from "./RequireAuth";
 
 const router = createBrowserRouter([
   { path: "/", element: <LoginPage /> },
-  { path: "/sign-up", element: <SignUpPage /> },
-  { path: "/subject-drive", element: <SubjectDrive /> },
-  { path: "/test", element: <Test /> },
-  { path: "/users", element: <UsersPage /> },
+  // Accounts are created on first Google sign-in, so sign-up is the login page.
+  { path: "/sign-up", element: <Navigate to="/" replace /> },
+  {
+    path: "/subject-drive",
+    element: (
+      <RequireAuth>
+        <SubjectDrive />
+      </RequireAuth>
+    ),
+  },
+  {
+    path: "/users",
+    element: (
+      <RequireAuth adminOnly>
+        <UsersPage />
+      </RequireAuth>
+    ),
+  },
 ]);
-
-
 
 export default router;

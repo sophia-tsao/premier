@@ -9,9 +9,9 @@ const { defineConfig, devices } = require("@playwright/test");
  * resolve to index.html). The webServer builds + serves automatically, and
  * reuses an already-running server locally.
  *
- * These tests intentionally avoid real Firebase auth: authenticated views are
- * reached by seeding localStorage (the app derives its role UI from the
- * "subject" key), which keeps E2E deterministic and offline-friendly in CI.
+ * These tests don't need the backend or Google: e2e/mock-api.js intercepts
+ * the app's /api requests with page.route, keeping runs deterministic and
+ * offline-friendly in CI.
  */
 module.exports = defineConfig({
   testDir: "./e2e",

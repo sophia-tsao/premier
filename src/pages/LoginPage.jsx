@@ -1,37 +1,37 @@
 import logo from "../assets/img/logo.png";
 import backgroundLogo from "../assets/img/background-logo.png";
-import { useState } from "react";
-import { MdOutlineEmail, MdOutlineLock } from "react-icons/md";
+import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { signIn } from "../utils/firebase_auth";
+import { signInWithGoogle, signOut } from "../api/client";
+import GoogleSignInButton from "../components/GoogleSignInButton";
 
-//new
 function LoginPage() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  //error message
-  const[errorMessage, setErrorMessage] = useState("");
-  
+  const [errorMessage, setErrorMessage] = useState("");
+  const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
 
-  //web login
-  const onLogin = async (e) => {
-    e.preventDefault();
+  // Google hands us an ID token; the backend verifies it and returns a session.
+  const onCredential = async (credential) => {
     setErrorMessage("");
-    try{
-      var result = await signIn(email, password);
-      if(result){
-        navigate("/subject-drive");
+    setBusy(true);
+    try {
+      const user = await signInWithGoogle(credential);
+      if (user.role !== "admin" && user.subjects.length === 0) {
+        signOut();
+        setErrorMessage(
+          "You're signed up, but no subjects are assigned to you yet. Ask an administrator to add them, then sign in again."
+        );
+        return;
       }
-      else{
-        setErrorMessage("Enter the correct email or password.")
-      }
-    }
-      catch(error){
-        setErrorMessage("Enter the correct email or password.")
+      navigate("/subject-drive");
+    } catch (error) {
+      setErrorMessage(error.message || "Sign-in failed. Please try again.");
+    } finally {
+      setBusy(false);
     }
   };
 
+  const onButtonError = useCallback((message) => setErrorMessage(message), []);
 
   return (
       <>
@@ -88,91 +88,32 @@ function LoginPage() {
               Login
             </div>
               <div style={{ color: "#666", marginTop: "10px"}}>
-                If you do not have an<br/>
-                account, you can create one<br/>
-                <span onClick={() => navigate("/sign-up")} style={{ color: "#b80b92",cursor:'pointer' }}>here</span>.
+                Sign in with your Google<br/>
+                account. First time here? Sign<br/>
+                in, then ask an administrator<br/>
+                to assign your subjects.
               </div>
           </div>
           <div>
             
-            <form onSubmit={onLogin} style={{ width: "100%" }}>
-            <div style={{}}>
-              <label style={{ fontSize: "14px" }}>Email</label>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  borderBottom: "1px solid #ccc",
-                  padding: "0.5rem 0",
-                  width: "428px",
-                }}
-              >
-                <MdOutlineEmail style={{ marginRight: "0.5rem" }} />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email address"
-                  style={{
-                    border: "none",
-                    outline: "none",
-                    width: "100%",
-                    fontSize: "14px",
-                  }}
-                />
-              </div>
-            </div>
-            
-            <div style={{ textAlign: "left", marginTop: "49px" }}>
-              <label style={{ fontSize: "14px" }}>Password</label>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  borderBottom: "1px solid #ccc",
-                  padding: "0.5rem 0",
-                }}
-              >
-                <MdOutlineLock style={{ marginRight: "0.5rem" }} />
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  style={{
-                    border: "none",
-                    outline: "none",
-                    width: "100%",
-                    fontSize: "14px",
-                  }}
-                />
-              </div>
-            </div>
-            {errorMessage && (
-              <div style={{ color: "#d93025", fontSize: "13px", marginTop: "8px", fontWeight: "500" }}>
-                {errorMessage}
-              </div>
-            )}
-
-
-            <button
-              type="submit"
+            <div
               style={{
-                width: "100%",
-                marginTop: "96px",
-                padding: "0.75rem",
-                backgroundColor: "#9d2d85",
-                color: "#ffffff",
-                borderRadius: "32px",
-                border: "none",
-                fontSize: "16px",
-                cursor: "pointer",
-                boxShadow: "0 4px 8px rgba(193, 0, 151, 0.3)",
+                width: "428px",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "16px",
+                paddingTop: "60px",
               }}
             >
-              Login
-            </button>
-            </form>
+              <GoogleSignInButton onCredential={onCredential} onError={onButtonError} />
+              {busy && <div style={{ color: "#666", fontSize: "13px" }}>Signing in…</div>}
+              {errorMessage && (
+                <div role="alert" style={{ color: "#d93025", fontSize: "13px", fontWeight: "500", textAlign: "center" }}>
+                  {errorMessage}
+                </div>
+              )}
+            </div>
 
 
 
