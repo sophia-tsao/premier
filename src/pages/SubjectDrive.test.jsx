@@ -28,6 +28,7 @@ beforeEach(() => {
 
 describe("teacher (specific subjects)", () => {
   beforeEach(() => {
+    window.localStorage.setItem("role", "teacher");
     window.localStorage.setItem(
       "subject",
       JSON.stringify(["Math 6AB", "Spanish 6"])
@@ -92,7 +93,8 @@ describe("teacher (specific subjects)", () => {
 
 describe("admin (Full Drive)", () => {
   beforeEach(() => {
-    window.localStorage.setItem("subject", JSON.stringify(["Full Drive"]));
+    window.localStorage.setItem("role", "admin");
+    window.localStorage.setItem("subject", JSON.stringify([]));
   });
 
   test("shows a picker containing every mapped curriculum", () => {
@@ -100,7 +102,11 @@ describe("admin (Full Drive)", () => {
     expect(screen.getByText("Select Curriculum")).toBeInTheDocument();
 
     const options = within(screen.getByRole("combobox")).getAllByRole("option");
-    expect(options).toHaveLength(Object.keys(driveLink).length);
+    expect(options.map((option) => option.value)).toEqual(["", ...Object.keys(driveLink).sort()]);
+    expect(options[0]).toHaveTextContent("Full Drive");
+    expect(options.map((option) => option.value)).toContain("AP Macroeconomics (0.5 credit)");
+    expect(driveLink["AP Macroeconomics (0.5 credit)"]).toBe(driveLink["AP Macroeconomics"]);
+    expect(driveLink["AP U.S. Government and Politics (0.5 credit)"]).toBe(driveLink["AP U.S. Government and Politics"]);
     expect(options.map((option) => option.value)).toContain("AP Calculus BC");
     expect(
       screen.getByRole("button", { name: /Open Common Planner/ })

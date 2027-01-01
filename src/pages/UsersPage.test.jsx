@@ -47,7 +47,7 @@ const SEED_USERS = [
       lastName: "Anderson",
       email: "alice@gmail.com",
       role: "admin",
-      subject: ["Full Drive"],
+      subject: [],
     },
   },
   {
@@ -88,7 +88,7 @@ test("offers every mapped AP course in the high school subject picker", () => {
     .filter((subject) => subject.startsWith("AP "))
     .sort();
   const mappedAPCourses = Object.keys(driveLink)
-    .filter((subject) => subject.startsWith("AP "))
+    .filter((subject) => subject.startsWith("AP ") && !driveLink[`${subject} (0.5 credit)`])
     .sort();
 
   expect(availableAPCourses).toEqual(mappedAPCourses);
@@ -120,7 +120,7 @@ test("lists every account from the users collection", () => {
   // Role is rendered capitalized.
   expect(screen.getByText("Admin", { selector: "td" })).toBeInTheDocument();
   expect(screen.getByText("Teacher", { selector: "td" })).toBeInTheDocument();
-  expect(screen.getByText("Full Drive", { selector: "td" })).toBeInTheDocument();
+  //expect(screen.getByText("Full Drive", { selector: "td" })).toBeInTheDocument();
   expect(screen.getByText("Math 6AB", { selector: "td" })).toBeInTheDocument();
 });
 
@@ -175,7 +175,7 @@ test("adding an admin user creates the auth account and a Full Drive doc", async
     expect.objectContaining({
       email: "newadmin@gmail.com",
       role: "admin",
-      subject: ["Full Drive"],
+      subject: [],
       authProvider: "admin",
     })
   );

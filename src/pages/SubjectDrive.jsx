@@ -14,19 +14,26 @@ const SubjectDrive = () => {
     const [showAdminMenu, setShowAdminMenu] = useState(false);
 
     useEffect(() => {
+
+
         const storedSubjects = JSON.parse(localStorage.getItem('subject'));
-        if (Array.isArray(storedSubjects) && storedSubjects.length > 0) {
-            if (storedSubjects.includes("Full Drive")) {
-                const allSubjects = Object.keys(driveLink).sort();
-                setIsFullDriveUser(true);
-                setLocalSubject(allSubjects);
-                setSubject(allSubjects[0] || '');
-            } else {
-                setLocalSubject(storedSubjects);
-                setSubject(storedSubjects[0]);
-            }
-        } else {
+        const userRole = (localStorage.getItem('role') || '').replace(/"/g, '').toLowerCase();
+        if (userRole === 'admin') {
+            const allSubjects = Object.keys(driveLink).sort();
+            setIsFullDriveUser(true);
+            setLocalSubject(allSubjects);
+            setSubject("");
+        }
+        else if (Array.isArray(storedSubjects) && storedSubjects.length > 0) {
+            setIsFullDriveUser(false);
+            setLocalSubject(storedSubjects);
+            setSubject(storedSubjects[0]);
+        }
+
+        else {
+            setIsFullDriveUser(false);
             setLocalSubject([]);
+            setSubject("");
         }
     }, []);
 
@@ -107,6 +114,7 @@ const SubjectDrive = () => {
                     margin: '10px 0'
                 }}
             >
+                {isFullDriveUser && <option value="">Full Drive</option>}
                 {localSubject.map((s) => (
                     <option key={s} value={s}>
                         {s}
@@ -118,8 +126,14 @@ const SubjectDrive = () => {
             <button
                 type="button"
                 className="tooltip-trigger"
-                data-tooltip={`Open the ${subject || 'selected subject'} curriculum Drive in a new tab`}
+                data-tooltip={isFullDriveUser && !subject ? 'Open the Full Drive in a new tab' : `Open the ${subject || 'selected subject'} curriculum Drive in a new tab`}
                 onClick={() => {
+                    if (isFullDriveUser && !subject) {
+                        const masterLink = "https://drive.google.com/drive/folders/1xGe9DWyt2BTkI9dZ4ca3rwIus889SteC?scrlybrkr=0445c20e";
+                        window.open(masterLink, '_blank');
+                        return;
+                    }
+
                     if (subject === '') {
                         alert('Please select a subject');
                         return;
@@ -143,7 +157,7 @@ const SubjectDrive = () => {
                     margin: '20px 0'
                 }}
             >
-                Access {subject ? `${subject} Curriculum` : 'Curriculum'}
+                Access {subject ? `${subject} Curriculum` : isFullDriveUser ? 'Full Drive' : 'Curriculum'}
             </button>
 
             <button
