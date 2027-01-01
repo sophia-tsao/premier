@@ -9,7 +9,8 @@
 // These tests describe the INTENDED behaviour; failures here document the bug.
 import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import UsersPage from "./UsersPage";
+import UsersPage, { SUBJECTS } from "./UsersPage";
+import { driveLink } from "../utils/f_config";
 import {
   onSnapshot,
   addDoc,
@@ -81,6 +82,19 @@ beforeEach(() => {
   wireSnapshot();
 });
 
+test("offers every mapped AP course in the high school subject picker", () => {
+  const availableAPCourses = Object.values(SUBJECTS["High School"])
+    .flat()
+    .filter((subject) => subject.startsWith("AP "))
+    .sort();
+  const mappedAPCourses = Object.keys(driveLink)
+    .filter((subject) => subject.startsWith("AP ") && !driveLink[`${subject} (0.5 credit)`])
+    .sort();
+
+  expect(availableAPCourses).toEqual(mappedAPCourses);
+  expect(availableAPCourses).toHaveLength(23);
+});
+
 test("renders the admin page heading and controls", () => {
   render(<UsersPage />);
   expect(screen.getByRole("heading", { name: "Admin Page" })).toBeInTheDocument();
@@ -88,6 +102,9 @@ test("renders the admin page heading and controls", () => {
   expect(
     screen.getByRole("button", { name: "CSV Bulk Upload" })
   ).toBeInTheDocument();
+  screen.getAllByRole("button").forEach((button) => {
+    expect(button).toHaveAttribute("data-tooltip");
+  });
 });
 
 test("lists every account from the users collection", () => {

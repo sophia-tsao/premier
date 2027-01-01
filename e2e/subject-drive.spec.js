@@ -42,15 +42,18 @@ test.describe("SubjectDrive - admin (Full Drive)", () => {
     });
   });
 
-  test("shows the Full Drive access button, not a subject dropdown", async ({
+  test("shows Full Drive and curriculum choices", async ({
     page,
   }) => {
     await page.goto("/subject-drive");
-    await expect(page.getByText("Select Your Subject")).toHaveCount(0);
-    await expect(page.locator("select")).toHaveCount(0);
+    await expect(page.getByText("Select Curriculum")).toBeVisible();
+    await expect(page.locator("select")).toBeVisible();
+    await expect(page.locator("select")).toHaveValue("");
     await expect(
-      page.getByRole("button", { name: /Access Curriculum/ })
+      page.getByRole("button", { name: /Access Full Drive/ })
     ).toBeVisible();
+    await page.locator("select").selectOption("AP Calculus BC");
+    await expect(page.getByRole("button", { name: "Access AP Calculus BC Curriculum" })).toBeVisible();
   });
 
   test("gear reveals the Admin link that opens the users page", async ({

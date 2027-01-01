@@ -89,8 +89,10 @@ var driveLink = {
     "Spanish I": "https://drive.google.com/drive/folders/1Ytg7L5yan4PHDT6D0OCbDNwXMX49mwDv?scrlybrkr=0445c20e",
     "AP Human Geography": "https://drive.google.com/drive/folders/1wF27nP_QPfqffiezRJ5pBh0x0iWofWKi?scrlybrkr=0445c20e",
     "AP Macroeconomics": "https://drive.google.com/drive/folders/1PJnZht4m5dzNZIo_qc3NPFFnLIzANhhR?scrlybrkr=0445c20e",//0.5
+    "AP Macroeconomics (0.5 credit)": "https://drive.google.com/drive/folders/1PJnZht4m5dzNZIo_qc3NPFFnLIzANhhR?scrlybrkr=0445c20e",//0.5
     "AP Psychology": "https://drive.google.com/drive/folders/1D6bfYho1e1fUAuVZ8fXr4au2eTkWMFZ_?scrlybrkr=0445c20e",
     "AP U.S. Government and Politics": "https://drive.google.com/drive/folders/14WNPVxGZhaDKxMb9uXswagqLTFNw42wD?scrlybrkr=0445c20e",//0.5
+    "AP U.S. Government and Politics (0.5 credit)": "https://drive.google.com/drive/folders/14WNPVxGZhaDKxMb9uXswagqLTFNw42wD?scrlybrkr=0445c20e",//0.5
     "AP U.S. History": "https://drive.google.com/drive/folders/12F3bdXhKk88V0e6xalb5nEsDu_-OWlz3?scrlybrkr=0445c20e",
     "AP World History": "https://drive.google.com/drive/folders/1UIWXcXrG1YE1dln5q-QdfYM3-Q78dkUL?scrlybrkr=0445c20e",
     "Business Communications": "https://drive.google.com/drive/folders/1vjG-sS8NohB0KyEfW73m9rI-8lxOVU_C?scrlybrkr=0445c20e", //0.5
@@ -159,7 +161,8 @@ var driveLink = {
     "Physical Education (P.E.)": "https://drive.google.com/drive/folders/1qdBULfXhYS6oWEoelhnN0G19t-jz9CUI?scrlybrkr=0445c20e",//0.5
 };
 
-
+// Preserve legacy half-credit subject names alongside the renamed keys.
+["Business Communications", "Investments", "Personal Finance and Economics", "U.S. Constitution and Introduction to Law", "U.S. Government and Politics", "Genetics"].forEach((subject) => { driveLink[`${subject} (0.5 credit)`] = driveLink[subject]; });
 
 
 

@@ -54,6 +54,26 @@ describe("teacher (specific subjects)", () => {
     expect(window.open).toHaveBeenCalledWith(driveLink["Math 6AB"], "_blank");
   });
 
+  test("opens Common Planner in a new tab", async () => {
+    render(<SubjectDrive />);
+
+    const commonPlannerButton = screen.getByRole("button", {
+      name: /Open Common Planner/,
+    });
+    expect(commonPlannerButton).toHaveAttribute(
+      "data-tooltip",
+      "Open the Common Planner website in a new tab"
+    );
+
+    await userEvent.click(commonPlannerButton);
+
+    expect(window.open).toHaveBeenCalledWith(
+      "https://www.commonplanner.com/",
+      "_blank",
+      "noopener,noreferrer"
+    );
+  });
+
   test("switching the dropdown opens the matching Drive link", async () => {
     render(<SubjectDrive />);
 
@@ -77,13 +97,31 @@ describe("admin (Full Drive)", () => {
     window.localStorage.setItem("subject", JSON.stringify([]));
   });
 
-  test("shows the Full Drive access button, not a subject dropdown", () => {
+  test("shows a picker containing every mapped curriculum", () => {
     render(<SubjectDrive />);
-    expect(screen.queryByText("Select Your Subject")).not.toBeInTheDocument();
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.getByText("Select Curriculum")).toBeInTheDocument();
+
+    const options = within(screen.getByRole("combobox")).getAllByRole("option");
+    expect(options.map((option) => option.value)).toEqual(["", ...Object.keys(driveLink).sort()]);
+    expect(options[0]).toHaveTextContent("Full Drive");
+    expect(options.map((option) => option.value)).toContain("AP Macroeconomics (0.5 credit)");
+    expect(driveLink["AP Macroeconomics (0.5 credit)"]).toBe(driveLink["AP Macroeconomics"]);
+    expect(driveLink["AP U.S. Government and Politics (0.5 credit)"]).toBe(driveLink["AP U.S. Government and Politics"]);
+    expect(options.map((option) => option.value)).toContain("AP Calculus BC");
     expect(
-      screen.getByRole("button", { name: /Access Curriculum/ })
+      screen.getByRole("button", { name: /Open Common Planner/ })
     ).toBeInTheDocument();
+  });
+
+  test("opens the selected curriculum Drive", async () => {
+    render(<SubjectDrive />);
+
+    await userEvent.selectOptions(screen.getByRole("combobox"), "AP Calculus BC");
+    await userEvent.click(
+      screen.getByRole("button", { name: /Access AP Calculus BC Curriculum/ })
+    );
+
+    expect(window.open).toHaveBeenCalledWith(driveLink["AP Calculus BC"], "_blank");
   });
 
   test("renders the admin gear icon", () => {
@@ -91,6 +129,9 @@ describe("admin (Full Drive)", () => {
     // FontAwesome renders the gear as an <svg>. Its presence is what makes the
     // "view all accounts" entry point reachable.
     expect(container.querySelector("svg")).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Open admin options" })
+    ).toHaveAttribute("data-tooltip", "Open admin options");
   });
 
   test("clicking the gear reveals the Admin link that opens /users", async () => {

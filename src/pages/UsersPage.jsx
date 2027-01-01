@@ -4,7 +4,7 @@ import { db } from "../utils/firebase_store";
 import { collection, onSnapshot, deleteDoc, doc, addDoc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { createUserWithEmailAndPassword, getAuth } from "firebase/auth";
 
-const SUBJECTS = {
+export const SUBJECTS = {
   "Elementary School": [
     "1st Grade", "2nd Grade", "3rd Grade", "4th Grade", "5th Grade",
     "Kindergarten", "Pre-Kindergarten"
@@ -25,8 +25,9 @@ const SUBJECTS = {
   "High School": {
     "Math": ["Algebra: Concepts and Connections", "AP Calculus AB", "AP Calculus BC", "AP Precalculus", "AP Statistics", "Geometry: Concepts and Connections", "Multivariable Calculus", "Precalculus", "Statistics"].sort(),
     "Science": ["AP Biology", "AP Chemistry", "AP Environmental Science", "AP Physics C", "AP Physics I", "Biology", "Chemistry", "Forensics", "Human Anatomy & Physiology", "Physics I"].sort(),
-    "English": ["Advanced Composition", "American Literature", "AP Language and Composition", "AP Literature and Composition", "British Literature and Composition", "World Literature"].sort(),
-    "Social Studies": ["AP Human Geography", "AP Macroeconomics", "AP Psychology", "AP U.S. Government and Politics", "AP U.S. History", "AP World History", "U.S. History", "World History"].sort(),
+    "English": ["Advanced Composition", "American Literature", "AP Language and Composition", "AP Literature and Composition", "AP Research", "AP Seminar", "British Literature and Composition", "World Literature"].sort(),
+    "Social Studies": ["AP Human Geography", "AP Macroeconomics (0.5 credit)", "AP Psychology", "AP U.S. Government and Politics (0.5 credit)", "AP U.S. History", "AP World History", "U.S. History", "World History"].sort(),
+    "Computer Science": ["AP Computer Science A", "AP Computer Science Principles"].sort(),
     "Electives": ["AP Art and Design", "AP Music Theory", "Band", "Drama", "Orchestra", "Scientific Illustration", "Spanish I", "Spanish II", "Spanish III", "Spanish IV", "Turkish I", "Turkish II", "Turkish III", "Turkish IV"].sort()
   }
 };
@@ -381,8 +382,8 @@ const AdminPage = () => {
           onChange={handleSearchChange}
           style={{ padding: '8px', borderRadius: '5px', border: '1px solid #ccc', width: '300px' }}
         />
-        <button onClick={handleOpenAddModal}>Add User</button>
-        <button onClick={() => fileInputRef.current.click()}>
+        <button type="button" className="tooltip-trigger" data-tooltip="Open the form to create one user" onClick={handleOpenAddModal}>Add User</button>
+        <button type="button" className="tooltip-trigger" data-tooltip="Choose a CSV file to add multiple users" onClick={() => fileInputRef.current.click()}>
           CSV Bulk Upload</button>
         <input
           type="file"
@@ -417,8 +418,8 @@ const AdminPage = () => {
                 {!newUser.gradeLevel && <p>Select subjects after selecting a grade level.</p>}
               </>
             )}
-            <button onClick={handleAddUser}>Add</button>
-            <button onClick={handleCloseAddModal}>Cancel</button>
+            <button type="button" className="tooltip-trigger" data-tooltip="Create this user account" onClick={handleAddUser}>Add</button>
+            <button type="button" className="tooltip-trigger" data-tooltip="Close without creating a user" onClick={handleCloseAddModal}>Cancel</button>
           </div>
         </div>
       )}
@@ -443,9 +444,9 @@ const AdminPage = () => {
               <td>{user.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : 'N/A'}</td>
               <td>{formatSubjects(user.subject)}</td>
               <td>
-                <button onClick={() => handleEditUser(user)}>Edit</button>
-                <button onClick={() => handleResetPassword(user.id)}>Reset Password</button>
-                <button onClick={() => handleDeleteUser(user.id)} style={{ color: 'red' }}>Delete</button>
+                <button type="button" className="tooltip-trigger" data-tooltip={`Edit ${user.firstName || user.email || 'this user'}'s account`} onClick={() => handleEditUser(user)}>Edit</button>
+                <button type="button" className="tooltip-trigger" data-tooltip="Reset this user's password to the default" onClick={() => handleResetPassword(user.id)}>Reset Password</button>
+                <button type="button" className="tooltip-trigger" data-tooltip="Permanently remove this user record" onClick={() => handleDeleteUser(user.id)} style={{ color: 'red' }}>Delete</button>
               </td>
             </tr>
           ))}
@@ -476,8 +477,8 @@ const AdminPage = () => {
                 {!updatedUser.gradeLevel && <p>Select subjects after selecting a grade level.</p>}
               </>
             )}
-            <button onClick={handleSaveUser}>Save</button>
-            <button onClick={handleModalClose}>Cancel</button>
+            <button type="button" className="tooltip-trigger" data-tooltip="Save changes to this user" onClick={handleSaveUser}>Save</button>
+            <button type="button" className="tooltip-trigger" data-tooltip="Close without saving changes" onClick={handleModalClose}>Cancel</button>
           </div>
         </div>
       )}
